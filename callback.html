@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Tesla Authorization</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: #f3f5f7;
+      color: #17202a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    main {
+      width: 100%;
+      max-width: 520px;
+      padding: 28px 22px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    }
+    h1 { margin: 0 0 12px; font-size: 26px; line-height: 1.2; }
+    p { margin: 0 0 20px; line-height: 1.5; }
+    #auth-code {
+      margin: 0 0 20px;
+      padding: 18px 14px;
+      border-radius: 10px;
+      background: #eef2f5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 22px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      white-space: pre-wrap;
+      user-select: all;
+      -webkit-user-select: all;
+    }
+    button {
+      width: 100%;
+      min-height: 52px;
+      border: 0;
+      border-radius: 10px;
+      background: #146c80;
+      color: #fff;
+      font: inherit;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.copied { background: #237a45; }
+    button:focus-visible { outline: 3px solid #4aa8bd; outline-offset: 3px; }
+    #status { margin: 14px 0 0; text-align: center; }
+    #status:empty { display: none; }
+    .note { margin: 20px 0 0; font-size: 14px; opacity: 0.75; }
+    [hidden] { display: none !important; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #111518; color: #f1f4f6; }
+      main { background: #1d2429; box-shadow: none; }
+      #auth-code { background: #111518; }
+      button { background: #1c7d92; }
+      button.copied { background: #287f49; }
+    }
+  </style>
+</head>
+<body>
+  <main id="tesla-callback">
+    <h1 id="title">Tesla Authorization</h1>
+    <p id="message">No authorization code was found. Start the Tesla authorization process again to get a code.</p>
+    <section id="code-section" hidden>
+      <pre id="auth-code"></pre>
+      <button id="copy-button" type="button">Copy code</button>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="note">This code is displayed only in your browser. This page does not send it anywhere.</p>
+    </section>
+    <noscript><p>Enable JavaScript to view your authorization code.</p></noscript>
+  </main>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var code = params.get("code");
+      var error = params.get("error");
+      var description = params.get("error_description");
+      var title = document.getElementById("title");
+      var message = document.getElementById("message");
+      var codeElement = document.getElementById("auth-code");
+      var button = document.getElementById("copy-button");
+      var status = document.getElementById("status");
+      var resetTimer;
+
+      function fallbackCopy(text) {
+        var textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.top = "0";
+        textarea.style.left = "0";
+        textarea.style.fontSize = "16px";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        var copied = false;
+        try {
+          textarea.focus();
+          textarea.select();
+          textarea.setSelectionRange(0, text.length);
+          copied = document.execCommand("copy");
+        } catch (e) {
+          copied = false;
+        }
+        document.body.removeChild(textarea);
+        button.focus({ preventScroll: true });
+        return copied;
+      }
+
+      function showResult(copied) {
+        clearTimeout(resetTimer);
+        if (copied) {
+          button.textContent = "Copied!";
+          button.classList.add("copied");
+          status.textContent = "Authorization code copied to your clipboard.";
+        } else {
+          button.textContent = "Copy code";
+          button.classList.remove("copied");
+          status.textContent = "Could not copy automatically. Press and hold or select the code above to copy it.";
+        }
+        resetTimer = setTimeout(function () {
+          button.textContent = "Copy code";
+          button.classList.remove("copied");
+          status.textContent = "";
+        }, 2500);
+      }
+
+      if (error) {
+        title.textContent = "Authorization failed";
+        message.textContent = description ? description + " (" + error + ")" : error;
+      } else if (code) {
+        title.textContent = "Your Tesla authorization code";
+        message.textContent = "Copy this code and return to Tesla Ready to finish connecting your car.";
+        codeElement.textContent = code;
+        document.getElementById("code-section").hidden = false;
+        button.addEventListener("click", function () {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            try {
+              navigator.clipboard.writeText(code).then(function () {
+                showResult(true);
+              }, function () {
+                showResult(fallbackCopy(code));
+              });
+              return;
+            } catch (e) {
+              // Use the textarea fallback below.
+            }
+          }
+          showResult(fallbackCopy(code));
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
